@@ -40,6 +40,7 @@
   ],
   "dependencies": {
     "@elizaos/core": "1.5.8",
+    "@elizaos/plugin-ollama": "1.2.4",
     "zod": "^3.24.4"
   },
   "devDependencies": {
