@@ -19,67 +19,90 @@ import {
 } from '@elizaos/core';
 import { z } from 'zod';
 
+// Import OpenChat components
+import { OpenChatService } from './service';
+import { openChatActions } from './actions';
+import { openChatProviders } from './providers';
+
 /**
- * Defines the configuration schema for a plugin, including the validation rules for the plugin name.
- *
- * @type {import('zod').ZodObject<{ EXAMPLE_PLUGIN_VARIABLE: import('zod').ZodString }>}
+ * Defines the configuration schema for OpenChat plugin
  */
 const configSchema = z.object({
-  EXAMPLE_PLUGIN_VARIABLE: z
+  OC_PUBLIC: z
     .string()
-    .min(1, 'Example plugin variable is not provided')
+    .min(1, 'OpenChat public key is required')
+    .describe('OpenChat public key for JWT verification'),
+  IC_HOST: z
+    .string()
+    .url('IC_HOST must be a valid URL')
+    .describe('Internet Computer host URL'),
+  IDENTITY_PRIVATE: z
+    .string()
+    .min(1, 'Bot identity private key is required')
+    .describe('Bot private key for authentication'),
+  STORAGE_INDEX_CANISTER: z
+    .string()
+    .min(1, 'Storage index canister ID is required')
+    .describe('OpenChat storage index canister ID'),
+  OPENCHAT_BOT_PORT: z
+    .string()
     .optional()
-    .transform((val) => {
-      if (!val) {
-        logger.warn('Example plugin variable is not provided (this is expected)');
-      }
-      return val;
-    }),
+    .transform((val) => val ? parseInt(val) : 3001)
+    .describe('Port for OpenChat bot server'),
 });
 
 /**
- * Example HelloWorld action
- * This demonstrates the simplest possible action structure
+ * OpenChat Welcome Action - demonstrates OpenChat integration
  */
-/**
- * Action representing a hello world message.
- * @typedef {Object} Action
- * @property {string} name - The name of the action.
- * @property {string[]} similes - An array of related actions.
- * @property {string} description - A brief description of the action.
- * @property {Function} validate - Asynchronous function to validate the action.
- * @property {Function} handler - Asynchronous function to handle the action and generate a response.
- * @property {Object[]} examples - An array of example inputs and expected outputs for the action.
- */
-const quickAction: Action = {
-  name: 'QUICK_ACTION',
-  similes: ['GREET', 'SAY_HELLO', 'HELLO_WORLD'],
-  description: 'Responds with a simple hello world message',
+const openChatWelcomeAction: Action = {
+  name: 'OPENCHAT_WELCOME',
+  similes: ['GREET_OPENCHAT', 'WELCOME_OPENCHAT', 'OPENCHAT_HELLO'],
+  description: 'Welcomes users to OpenChat and shows available capabilities',
 
   validate: async (
-    _runtime: IAgentRuntime,
-    _message: Memory,
-    _state: State | undefined
+    runtime: IAgentRuntime,
+    message: Memory,
+    state: State | undefined
   ): Promise<boolean> => {
-    // Always valid
-    return true;
+    // Valid if message is from OpenChat or mentions OpenChat
+    const text = message.content.text || '';
+    return !!(
+      message.content.source === 'openchat' ||
+      text.toLowerCase().includes('openchat') ||
+      text.toLowerCase().includes('welcome')
+    );
   },
 
   handler: async (
-    _runtime: IAgentRuntime,
+    runtime: IAgentRuntime,
     message: Memory,
-    _state: State | undefined,
-    _options: Record<string, unknown> = {},
-    callback?: HandlerCallback,
-    _responses?: Memory[]
+    state: State | undefined,
+    options: Record<string, unknown> = {},
+    callback?: HandlerCallback
   ): Promise<ActionResult> => {
     try {
-      const response = 'Hello world!';
+      const service = runtime.getService(OpenChatService.serviceType);
+      const openChatService = service as unknown as OpenChatService;
+      const status = openChatService?.getConnectionStatus() || { connected: false, activeConnections: 0 };
+
+      const response = `Welcome to OpenChat! 🎉
+
+I'm an AI agent powered by ElizaOS, ready to help you in this chat.
+
+🔗 Connection Status: ${status.connected ? '✅ Connected' : '❌ Disconnected'}
+🤖 Active Connections: ${status.activeConnections}
+
+Available commands:
+• /help - Show all available commands
+• /status - Check my current status
+• /echo [message] - Echo back your message
+
+You can also just chat with me naturally - I'll understand and respond to your messages!`;
 
       if (callback) {
         await callback({
           text: response,
-          actions: ['QUICK_ACTION'],
+          actions: ['OPENCHAT_WELCOME'],
           source: message.content.source,
         });
       }
@@ -88,8 +111,9 @@ const quickAction: Action = {
         text: response,
         success: true,
         data: {
-          actions: ['QUICK_ACTION'],
-          source: message.content.source,
+          platform: 'openchat',
+          status,
+          actions: ['OPENCHAT_WELCOME'],
         },
       };
     } catch (error) {
@@ -105,127 +129,72 @@ const quickAction: Action = {
       {
         name: '{{name1}}',
         content: {
-          text: 'Can you say hello?',
+          text: 'Welcome to OpenChat!',
+          source: 'openchat',
         },
       },
       {
         name: '{{name2}}',
         content: {
-          text: 'hello world!',
-          actions: ['QUICK_ACTION'],
+          text: 'Welcome to OpenChat! 🎉\n\nI\'m an AI agent powered by ElizaOS...',
+          actions: ['OPENCHAT_WELCOME'],
         },
       },
     ],
   ],
 };
 
-/**
- * Example Hello World Provider
- * This demonstrates the simplest possible provider implementation
- */
-const quickProvider: Provider = {
-  name: 'QUICK_PROVIDER',
-  description: 'A simple example provider',
+// OpenChat providers are imported from providers.ts
 
-  get: async (
-    _runtime: IAgentRuntime,
-    _message: Memory,
-    _state: State | undefined
-  ): Promise<ProviderResult> => {
-    return {
-      text: 'I am a provider',
-      values: {},
-      data: {},
-    };
-  },
-};
+// OpenChat service is imported from service.ts and exported there
 
-export class StarterService extends Service {
-  static override serviceType = 'starter';
-
-  override capabilityDescription =
-    'This is a starter service which is attached to the agent through the starter plugin.';
-
-  constructor(runtime: IAgentRuntime) {
-    super(runtime);
-  }
-
-  static override async start(runtime: IAgentRuntime): Promise<Service> {
-    logger.info('Starting starter service');
-    const service = new StarterService(runtime);
-    return service;
-  }
-
-  static override async stop(runtime: IAgentRuntime): Promise<void> {
-    logger.info('Stopping starter service');
-    const service = runtime.getService(StarterService.serviceType);
-    if (!service) {
-      throw new Error('Starter service not found');
-    }
-    if ('stop' in service && typeof service.stop === 'function') {
-      await service.stop();
-    }
-  }
-
-  override async stop(): Promise<void> {
-    logger.info('Starter service stopped');
-  }
-}
-
-export const starterPlugin: Plugin = {
+export const openChatPlugin: Plugin = {
   name: 'plugin-openchat',
-  description: 'Quick backend-only plugin template for elizaOS',
+  description: 'OpenChat integration plugin for ElizaOS - enables agents to send and receive messages through OpenChat',
   config: {
-    EXAMPLE_PLUGIN_VARIABLE: process.env.EXAMPLE_PLUGIN_VARIABLE,
+    OC_PUBLIC: process.env.OC_PUBLIC,
+    IC_HOST: process.env.IC_HOST,
+    IDENTITY_PRIVATE: process.env.IDENTITY_PRIVATE,
+    STORAGE_INDEX_CANISTER: process.env.STORAGE_INDEX_CANISTER,
+    OPENCHAT_BOT_PORT: process.env.OPENCHAT_BOT_PORT,
   },
   async init(config: Record<string, string>) {
-    logger.info('Initializing plugin-openchat');
+    logger.info('Initializing OpenChat plugin');
     try {
       const validatedConfig = await configSchema.parseAsync(config);
 
       // Set all environment variables at once
       for (const [key, value] of Object.entries(validatedConfig)) {
-        if (value) process.env[key] = value;
+        if (value !== undefined) {
+          process.env[key] = String(value);
+        }
       }
+
+      logger.info('OpenChat plugin configuration validated and environment variables set');
     } catch (error) {
       if (error instanceof z.ZodError) {
+        const errorMessages = error.errors.map((e) => `${e.path.join('.')}: ${e.message}`);
         throw new Error(
-          `Invalid plugin configuration: ${error.errors.map((e) => e.message).join(', ')}`
+          `Invalid OpenChat plugin configuration:\n${errorMessages.join('\n')}`
         );
       }
       throw error;
     }
   },
-  models: {
-    [ModelType.TEXT_SMALL]: async (
-      _runtime,
-      { prompt, stopSequences = [] }: GenerateTextParams
-    ) => {
-      return 'Never gonna give you up, never gonna let you down, never gonna run around and desert you...';
-    },
-    [ModelType.TEXT_LARGE]: async (
-      _runtime,
-      {
-        prompt,
-        stopSequences = [],
-        maxTokens = 8192,
-        temperature = 0.7,
-        frequencyPenalty = 0.7,
-        presencePenalty = 0.7,
-      }: GenerateTextParams
-    ) => {
-      return 'Never gonna make you cry, never gonna say goodbye, never gonna tell a lie and hurt you...';
-    },
-  },
+  // Models are handled by the main ElizaOS runtime, not by individual plugins
   routes: [
     {
-      name: 'api-status',
-      path: '/api/status',
+      name: 'openchat-status',
+      path: '/api/openchat/status',
       type: 'GET',
-      handler: async (_req: any, res: any) => {
+      handler: async (req: any, res: any) => {
+        const service = req.runtime?.getService(OpenChatService.serviceType) as OpenChatService;
+        const status = service?.getConnectionStatus() || { connected: false, activeConnections: 0 };
+        
         res.json({
           status: 'ok',
-          plugin: 'quick-starter',
+          plugin: 'openchat',
+          openchat: status,
           timestamp: new Date().toISOString(),
         });
       },
@@ -234,33 +203,40 @@ export const starterPlugin: Plugin = {
   events: {
     [EventType.MESSAGE_RECEIVED]: [
       async (params: MessagePayload) => {
-        logger.debug('MESSAGE_RECEIVED event received');
-        logger.debug({ message: params.message }, 'Message:');
+        logger.debug('OpenChat: MESSAGE_RECEIVED event received');
+        
+        // Check if message is from OpenChat
+        if (params.message.content.source === 'openchat') {
+          logger.info(`Processing OpenChat message in room ${params.message.roomId}`);
+        }
       },
     ],
     [EventType.VOICE_MESSAGE_RECEIVED]: [
       async (params: MessagePayload) => {
-        logger.debug('VOICE_MESSAGE_RECEIVED event received');
-        logger.debug({ message: params.message }, 'Message:');
+        logger.debug('OpenChat: VOICE_MESSAGE_RECEIVED event received');
+        
+        if (params.message.content.source === 'openchat') {
+          logger.info(`Processing OpenChat voice message in room ${params.message.roomId}`);
+        }
       },
     ],
     [EventType.WORLD_CONNECTED]: [
       async (params: WorldPayload) => {
-        logger.debug('WORLD_CONNECTED event received');
+        logger.debug('OpenChat: WORLD_CONNECTED event received');
         logger.debug({ world: params.world }, 'World:');
       },
     ],
     [EventType.WORLD_JOINED]: [
       async (params: WorldPayload) => {
-        logger.debug('WORLD_JOINED event received');
+        logger.debug('OpenChat: WORLD_JOINED event received');
         logger.debug({ world: params.world }, 'World:');
       },
     ],
   },
-  services: [StarterService],
-  actions: [quickAction],
-  providers: [quickProvider],
-  // dependencies: ['@elizaos/plugin-knowledge'], <--- plugin dependencies go here (if requires another plugin)
+  services: [OpenChatService],
+  actions: [openChatWelcomeAction, ...openChatActions],
+  providers: openChatProviders,
+  // dependencies: [], // No required dependencies for OpenChat plugin
 };
 
-export default starterPlugin;
+export default openChatPlugin;
