@@ -1,6 +1,6 @@
 {
   "name": "plugin-openchat",
-  "description": "Quick backend-only plugin template for ElizaOS",
+  "description": "OpenChat integration plugin for ElizaOS - enables agents to send and receive messages through OpenChat",
   "version": "0.1.0",
   "type": "module",
   "main": "dist/index.js",
@@ -12,7 +12,11 @@
   "author": "${GITHUB_USERNAME}",
   "keywords": [
     "plugin",
-    "elizaos"
+    "elizaos",
+    "openchat",
+    "messaging",
+    "bot",
+    "internet-computer"
   ],
   "repository": {
     "type": "git",
@@ -40,20 +44,24 @@
   ],
   "dependencies": {
     "@elizaos/core": "1.5.8",
-    "@elizaos/plugin-ollama": "1.2.4",
+    "@open-ic/openchat-botclient-ts": "^1.0.0",
+    "express": "^4.18.0",
+    "jsonwebtoken": "^9.0.0",
     "zod": "^3.24.4"
   },
   "devDependencies": {
     "@elizaos/cli": "1.5.8",
+    "@types/express": "^4.17.0",
+    "@types/jsonwebtoken": "^9.0.0",
     "dotenv": "16.4.5",
     "prettier": "3.5.3",
     "typescript": "5.8.2"
   },
   "scripts": {
-    "start": "elizaos start",
-    "dev": "elizaos dev",
-    "build": "bun run build.ts",
-    "build:watch": "bun run build.ts --watch",
+    "start": "node dist/index.js",
+    "dev": "npm run build && npm start",
+    "build": "node build-node.js",
+    "build:watch": "npm run build -- --watch",
     "postinstall": "node -e \"const fs=require('fs');const path=require('path');const zodPath=path.join('node_modules','zod');if(fs.existsSync(zodPath)){fs.writeFileSync(path.join(zodPath,'v3.js'),'module.exports=require(\\\"./lib/index.js\\\");');fs.writeFileSync(path.join(zodPath,'v3.d.ts'),'export * from \\\"./lib/index\\\";');}\" || true",
     "test": "bun test",
     "format": "prettier --write ./src"
@@ -73,9 +81,26 @@
   "agentConfig": {
     "pluginType": "elizaos:plugin:1.0.0",
     "pluginParameters": {
-      "API_KEY": {
+      "OC_PUBLIC": {
         "type": "string",
-        "description": "API key for the service"
+        "description": "OpenChat public key for JWT verification"
+      },
+      "IC_HOST": {
+        "type": "string",
+        "description": "Internet Computer host URL"
+      },
+      "IDENTITY_PRIVATE": {
+        "type": "string",
+        "description": "Bot's private key for authentication"
+      },
+      "STORAGE_INDEX_CANISTER": {
+        "type": "string",
+        "description": "OpenChat storage index canister ID"
+      },
+      "OPENCHAT_BOT_PORT": {
+        "type": "number",
+        "description": "Port for OpenChat bot server (default: 3001)",
+        "default": 3001
       }
     }
   },
