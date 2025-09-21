@@ -1,4 +1,4 @@
-import { starterPlugin } from './plugin.ts';
+import { openChatPlugin } from './plugin.ts';
 
-export { starterPlugin, StarterService } from './plugin.ts';
-export default starterPlugin;
+export { openChatPlugin, OpenChatService } from './plugin.ts';
+export default openChatPlugin;

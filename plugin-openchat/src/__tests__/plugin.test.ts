@@ -1,5 +1,5 @@
 import { describe, expect, it, spyOn, beforeEach, afterEach, beforeAll, afterAll } from 'bun:test';
-import { starterPlugin, StarterService } from '../index';
+import { openChatPlugin, OpenChatService } from '../index';
 import {
   type IAgentRuntime,
   type Memory,
@@ -33,7 +33,11 @@ interface MockLogger {
 }
 
 interface PluginConfig {
-  EXAMPLE_PLUGIN_VARIABLE?: string | number;
+  OC_PUBLIC?: string;
+  IC_HOST?: string;
+  IDENTITY_PRIVATE?: string;
+  STORAGE_INDEX_CANISTER?: string;
+  OPENCHAT_BOT_PORT?: string;
 }
 
 interface TestCallbackContent {
@@ -48,6 +52,8 @@ interface TestActionResult {
   data?: {
     actions?: string[];
     source?: string;
+    chatId?: string;
+    messageText?: string;
   };
   error?: Error;
 }
@@ -67,65 +73,71 @@ afterAll(() => {
   // No global restore needed in bun:test
 });
 
-describe('Plugin Configuration', () => {
+describe('OpenChat Plugin Configuration', () => {
   it('should have correct plugin metadata', () => {
-    // Check that plugin has required metadata (values will change when template is used)
-    expect(starterPlugin.name).toBeDefined();
-    expect(starterPlugin.name).toMatch(/^[a-z0-9-]+$/); // Valid plugin name format
-    expect(starterPlugin.description).toBeDefined();
-    expect(starterPlugin.description.length).toBeGreaterThan(0);
-    expect(starterPlugin.actions).toBeDefined();
-    expect(starterPlugin.actions?.length).toBeGreaterThan(0);
-    expect(starterPlugin.providers).toBeDefined();
-    expect(starterPlugin.providers?.length).toBeGreaterThan(0);
-    expect(starterPlugin.services).toBeDefined();
-    expect(starterPlugin.services?.length).toBeGreaterThan(0);
-    expect(starterPlugin.models).toBeDefined();
-    expect(starterPlugin.models?.[ModelType.TEXT_SMALL]).toBeDefined();
-    expect(starterPlugin.models?.[ModelType.TEXT_LARGE]).toBeDefined();
-    expect(starterPlugin.routes).toBeDefined();
-    expect(starterPlugin.routes?.length).toBeGreaterThan(0);
-    expect(starterPlugin.events).toBeDefined();
+    expect(openChatPlugin.name).toBe('plugin-openchat');
+    expect(openChatPlugin.description).toBeDefined();
+    expect(openChatPlugin.description).toContain('OpenChat');
+    expect(openChatPlugin.actions).toBeDefined();
+    expect(openChatPlugin.actions?.length).toBeGreaterThan(0);
+    expect(openChatPlugin.providers).toBeDefined();
+    expect(openChatPlugin.providers?.length).toBeGreaterThan(0);
+    expect(openChatPlugin.services).toBeDefined();
+    expect(openChatPlugin.services?.length).toBeGreaterThan(0);
+    expect(openChatPlugin.models).toBeDefined();
+    expect(openChatPlugin.models?.[ModelType.TEXT_SMALL]).toBeDefined();
+    expect(openChatPlugin.models?.[ModelType.TEXT_LARGE]).toBeDefined();
+    expect(openChatPlugin.routes).toBeDefined();
+    expect(openChatPlugin.routes?.length).toBeGreaterThan(0);
+    expect(openChatPlugin.events).toBeDefined();
   });
 
   it('should initialize with valid configuration', async () => {
     const runtime = createMockRuntime();
-    const config = { EXAMPLE_PLUGIN_VARIABLE: 'test-value' };
+    const config = { 
+      OC_PUBLIC: 'test-public-key',
+      IC_HOST: 'https://ic0.app',
+      IDENTITY_PRIVATE: 'test-private-key',
+      STORAGE_INDEX_CANISTER: 'test-canister-id'
+    };
 
-    if (starterPlugin.init) {
-      await starterPlugin.init(config, runtime);
-      expect(process.env.EXAMPLE_PLUGIN_VARIABLE).toBe('test-value');
+    if (openChatPlugin.init) {
+      await openChatPlugin.init(config, runtime);
+      expect(process.env.OC_PUBLIC).toBe('test-public-key');
+      expect(process.env.IC_HOST).toBe('https://ic0.app');
+      expect(process.env.IDENTITY_PRIVATE).toBe('test-private-key');
+      expect(process.env.STORAGE_INDEX_CANISTER).toBe('test-canister-id');
     }
   });
 
   it('should handle initialization without config', async () => {
     const runtime = createMockRuntime();
 
-    if (starterPlugin.init) {
+    if (openChatPlugin.init) {
       // Init should not throw even with empty config
-      await starterPlugin.init({}, runtime);
+      await openChatPlugin.init({}, runtime);
     }
   });
 
   it('should throw error for invalid configuration', async () => {
     const runtime = createMockRuntime();
-    const invalidConfig = { EXAMPLE_PLUGIN_VARIABLE: 123 }; // Should be string
+    const invalidConfig = { OC_PUBLIC: 123 }; // Should be string
 
-    if (starterPlugin.init) {
-      await expect(starterPlugin.init(invalidConfig as PluginConfig, runtime)).rejects.toThrow(
+    if (openChatPlugin.init) {
+      await expect(openChatPlugin.init(invalidConfig as PluginConfig, runtime)).rejects.toThrow(
         'Invalid plugin configuration'
       );
     }
   });
 });
 
-describe('Hello World Action', () => {
+describe('OpenChat Message Action', () => {
   let runtime: IAgentRuntime;
-  let helloWorldAction: Action;
+  let sendMessageAction: Action;
 
   beforeEach(() => {
     runtime = createMockRuntime();
-    helloWorldAction = starterPlugin?.actions?.[0] as Action;
+    sendMessageAction = openChatPlugin?.actions?.[0] as Action;
     // Clear all spies before each test
     const mockLogger = logger as unknown as MockLogger;
     mockLogger.info.calls = [];
@@ -134,84 +146,60 @@ describe('Hello World Action', () => {
     mockLogger.warn.calls = [];
   });
 
-  it('should have hello world action', () => {
-    expect(helloWorldAction).toBeDefined();
-    expect(helloWorldAction?.name).toBe('QUICK_ACTION');
+  it('should have send message action', () => {
+    expect(sendMessageAction).toBeDefined();
+    expect(sendMessageAction?.name).toBe('SEND_OPENCHAT_MESSAGE');
   });
 
-  it('should always validate messages (current implementation)', async () => {
-    if (!helloWorldAction?.validate) {
-      throw new Error('Hello world action validate not found');
+  it('should validate OpenChat messages', async () => {
+    if (!sendMessageAction?.validate) {
+      throw new Error('Send message action validate not found');
     }
 
-    const validMessages = ['say hello', 'hello world', 'Please say HELLO', 'can you say hello?'];
-
-    // The current implementation always returns true
-    // This test documents the actual behavior
-    for (const text of validMessages) {
-      const message = createTestMemory({
-        content: { text, source: 'test' },
-      });
-      const isValid = await helloWorldAction.validate(runtime, message);
-      expect(isValid).toBe(true);
-    }
-  });
-
-  it('should properly validate hello messages', async () => {
-    if (!helloWorldAction?.validate) {
-      throw new Error('Hello world action validate not found');
-    }
-
-    // The current implementation always returns true
-    // Test that it accepts all messages
-    const helloMessages = ['hello', 'hi there', 'hey!', 'greetings', 'howdy partner'];
-    for (const text of helloMessages) {
-      const message = createTestMemory({
-        content: { text, source: 'test' },
-      });
-      const isValid = await helloWorldAction.validate(runtime, message);
-      expect(isValid).toBe(true);
-    }
-
-    // Should also accept non-hello messages since validate always returns true
-    const nonHelloMessages = ['goodbye', 'what is the weather', 'tell me a joke'];
-    for (const text of nonHelloMessages) {
-      const message = createTestMemory({
-        content: { text, source: 'test' },
-      });
-      const isValid = await helloWorldAction.validate(runtime, message);
-      expect(isValid).toBe(true);
-    }
-
-    // Test empty string - also returns true
-    const emptyMessage = createTestMemory({
-      content: { text: '', source: 'test' },
-    });
-    const isEmptyValid = await helloWorldAction.validate(runtime, emptyMessage);
-    expect(isEmptyValid).toBe(true);
-  });
-
-  it('should validate even without text content', async () => {
-    if (!helloWorldAction?.validate) {
-      throw new Error('Hello world action validate not found');
-    }
-
-    const messageWithoutText = createTestMemory({
-      content: { source: 'test' } as Content,
+    const openChatMessage = createTestMemory({
+      content: { text: 'Hello from OpenChat', source: 'openchat' },
     });
 
-    const isValid = await helloWorldAction.validate(runtime, messageWithoutText);
-    // Always returns true since validate always returns true
+    const isValid = await sendMessageAction.validate(runtime, openChatMessage);
     expect(isValid).toBe(true);
   });
 
-  it('should handle hello world action with callback', async () => {
-    if (!helloWorldAction?.handler) {
-      throw new Error('Hello world action handler not found');
+  it('should reject non-OpenChat messages', async () => {
+    if (!sendMessageAction?.validate) {
+      throw new Error('Send message action validate not found');
+    }
+
+    const nonOpenChatMessage = createTestMemory({
+      content: { text: 'Hello from other platform', source: 'telegram' },
+    });
+
+    const isValid = await sendMessageAction.validate(runtime, nonOpenChatMessage);
+    expect(isValid).toBe(false);
+  });
+
+  it('should handle send message action with callback', async () => {
+    if (!sendMessageAction?.handler) {
+      throw new Error('Send message action handler not found');
     }
 
     const message = createTestMemory({
-      content: { text: 'say hello', source: 'test' },
+      content: { text: 'Hello from OpenChat', source: 'openchat' },
+    });
+
+    // Mock the OpenChat service
+    const mockOpenChatService = {
+      sendMessage: async (chatId: string, text: string) => {
+        // Mock implementation
+      }
+    };
+    
+    const mockRuntime = createMockRuntime({
+      getService: (serviceType: string) => {
+        if (serviceType === 'openchat') {
+          return mockOpenChatService;
+        }
+        return null;
+      }
     });
 
     let callbackContent: TestCallbackContent | null = null;
@@ -220,137 +208,164 @@ describe('Hello World Action', () => {
       return [];
     };
 
-    const result = await helloWorldAction.handler(runtime, message, undefined, undefined, callback);
+    const result = await sendMessageAction.handler(
+      mockRuntime, 
+      message, 
+      undefined, 
+      { chatId: 'test-chat-id' }, 
+      callback
+    );
 
-    expect(result).toHaveProperty('text', 'Hello world!');
     expect(result).toHaveProperty('success', true);
-    expect(result).toHaveProperty('data');
+    expect(result).toHaveProperty('text');
     const typedResult = result as TestActionResult;
-    expect(typedResult.data).toHaveProperty('actions', ['QUICK_ACTION']);
-    expect(typedResult.data).toHaveProperty('source', 'test');
+    expect(typedResult.data).toHaveProperty('chatId', 'test-chat-id');
+    expect(typedResult.data).toHaveProperty('messageText', 'Hello from OpenChat');
 
     expect(callbackContent).toEqual({
-      text: 'Hello world!',
-      actions: ['QUICK_ACTION'],
-      source: 'test',
+      text: 'Sent message to OpenChat: Hello from OpenChat',
+      actions: ['SEND_OPENCHAT_MESSAGE'],
+      source: 'openchat',
     });
   });
 
-  it('should handle errors gracefully', async () => {
-    if (!helloWorldAction?.handler) {
-      throw new Error('Hello world action handler not found');
+  it('should handle missing chat ID', async () => {
+    if (!sendMessageAction?.handler) {
+      throw new Error('Send message action handler not found');
     }
 
     const message = createTestMemory({
-      content: { text: 'say hello', source: 'test' },
+      content: { text: 'Hello from OpenChat', source: 'openchat' },
     });
 
-    const errorCallback: HandlerCallback = async () => {
-      throw new Error('Callback error');
+    const mockOpenChatService = {
+      sendMessage: async (chatId: string, text: string) => {
+        // Mock implementation
+      }
     };
+    
+    const mockRuntime = createMockRuntime({
+      getService: (serviceType: string) => {
+        if (serviceType === 'openchat') {
+          return mockOpenChatService;
+        }
+        return null;
+      }
+    });
 
-    const result = await helloWorldAction.handler(
-      runtime,
-      message,
-      undefined,
-      undefined,
-      errorCallback
+    const result = await sendMessageAction.handler(
+      mockRuntime, 
+      message, 
+      undefined, 
+      {}, // No chatId provided
+      undefined
     );
 
     expect(result).toHaveProperty('success', false);
     expect(result).toHaveProperty('error');
     const typedResult = result as TestActionResult;
-    expect(typedResult.error?.message).toBe('Callback error');
-    // Quick-starter plugin doesn't log errors
+    expect(typedResult.error?.message).toBe('Chat ID is required for OpenChat messages');
   });
 
-  it('should handle missing callback gracefully', async () => {
-    if (!helloWorldAction?.handler) {
-      throw new Error('Hello world action handler not found');
+  it('should handle missing OpenChat service', async () => {
+    if (!sendMessageAction?.handler) {
+      throw new Error('Send message action handler not found');
     }
 
     const message = createTestMemory({
-      content: { text: 'say hello', source: 'test' },
+      content: { text: 'Hello from OpenChat', source: 'openchat' },
     });
 
-    const result = await helloWorldAction.handler(
-      runtime,
-      message,
-      undefined,
-      undefined,
+    const mockRuntime = createMockRuntime({
+      getService: (serviceType: string) => {
+        return null; // No OpenChat service
+      }
+    });
+
+    const result = await sendMessageAction.handler(
+      mockRuntime, 
+      message, 
+      undefined, 
+      { chatId: 'test-chat-id' }, 
       undefined
     );
 
-    expect(result).toHaveProperty('text', 'Hello world!');
-    expect(result).toHaveProperty('success', true);
-  });
-
-  it('should handle state parameter correctly', async () => {
-    if (!helloWorldAction?.handler) {
-      throw new Error('Hello world action handler not found');
-    }
-
-    const message = createTestMemory({
-      content: { text: 'say hello', source: 'test' },
-    });
-
-    const state = createTestState({
-      values: { customValue: 'test-state' },
-    });
-
-    const result = await helloWorldAction.handler(runtime, message, state, undefined, undefined);
-
-    expect(result).toHaveProperty('success', true);
+    expect(result).toHaveProperty('success', false);
+    expect(result).toHaveProperty('error');
+    const typedResult = result as TestActionResult;
+    expect(typedResult.error?.message).toBe('OpenChat service not available');
   });
 });
 
-describe('Hello World Provider', () => {
-  const provider = starterPlugin.providers?.[0];
+describe('OpenChat Provider', () => {
+  const provider = openChatPlugin.providers?.[0];
   let runtime: IAgentRuntime;
 
   beforeEach(() => {
     runtime = createMockRuntime();
   });
 
-  it('should have hello world provider', () => {
+  it('should have OpenChat provider', () => {
     expect(provider).toBeDefined();
-    expect(provider?.name).toBe('QUICK_PROVIDER');
+    expect(provider?.name).toBe('OPENCHAT_PROVIDER');
   });
 
-  it('should provide hello world data', async () => {
+  it('should provide OpenChat data when service is available', async () => {
     if (!provider?.get) {
-      throw new Error('Hello world provider not found');
+      throw new Error('OpenChat provider not found');
     }
 
-    const message = createTestMemory();
+    const mockOpenChatService = {
+      getChatInfo: async (userId: string) => {
+        return {
+          userId,
+          platform: 'openchat',
+          connected: true,
+        };
+      }
+    };
+    
+    const mockRuntime = createMockRuntime({
+      getService: (serviceType: string) => {
+        if (serviceType === 'openchat') {
+          return mockOpenChatService;
+        }
+        return null;
+      }
+    });
+
+    const message = createTestMemory({ userId: 'test-user' });
     const state = createTestState();
 
-    const result = await provider.get(runtime, message, state);
+    const result = await provider.get(mockRuntime, message, state);
 
-    expect(result).toHaveProperty('text', 'I am a provider');
+    expect(result).toHaveProperty('text');
+    expect(result.text).toContain('OpenChat chat context');
     expect(result).toHaveProperty('values');
-    expect(result.values).toEqual({});
+    expect(result.values).toHaveProperty('openchat', true);
     expect(result).toHaveProperty('data');
-    expect(result.data).toEqual({});
+    expect(result.data).toHaveProperty('provider', 'OPENCHAT_PROVIDER');
   });
 
-  it('should provide consistent structure across calls', async () => {
+  it('should handle missing OpenChat service', async () => {
     if (!provider?.get) {
-      throw new Error('Hello world provider not found');
+      throw new Error('OpenChat provider not found');
     }
+
+    const mockRuntime = createMockRuntime({
+      getService: (serviceType: string) => {
+        return null; // No OpenChat service
+      }
+    });
 
     const message = createTestMemory();
     const state = createTestState();
 
-    const result1 = await provider.get(runtime, message, state);
-    const result2 = await provider.get(runtime, message, state);
+    const result = await provider.get(mockRuntime, message, state);
 
-    // Text and structure should be consistent
-    expect(result1.text).toBeDefined();
-    expect(result2.text).toBeDefined();
-    expect(result1.text).toBe(result2.text);
-    expect(result1.values || {}).toEqual(result2.values || {});
-    expect(result1.data || {}).toEqual(result2.data || {});
+    expect(result).toHaveProperty('text', 'OpenChat service not available');
+    expect(result).toHaveProperty('values');
+    expect(result).toHaveProperty('data');
   });
 });
 
@@ -362,18 +377,19 @@ describe('Model Handlers', () => {
   });
 
   it('should handle TEXT_SMALL model', async () => {
-    const handler = starterPlugin.models?.[ModelType.TEXT_SMALL];
+    const handler = openChatPlugin.models?.[ModelType.TEXT_SMALL];
     if (!handler) {
       throw new Error('TEXT_SMALL model handler not found');
     }
 
     const result = await handler(runtime, { prompt: 'Test prompt' });
 
-    expect(result).toContain('Never gonna give you up');
+    expect(result).toContain('ElizaOS');
+    expect(result).toContain('OpenChat');
   });
 
-  it('should handle TEXT_LARGE model with custom parameters', async () => {
-    const handler = starterPlugin.models?.[ModelType.TEXT_LARGE];
+  it('should handle TEXT_LARGE model', async () => {
+    const handler = openChatPlugin.models?.[ModelType.TEXT_LARGE];
     if (!handler) {
       throw new Error('TEXT_LARGE model handler not found');
     }
@@ -386,31 +402,8 @@ describe('Model Handlers', () => {
       presencePenalty: 0.5,
     });
 
-    expect(result).toContain('Never gonna make you cry');
-  });
-
-  it('should handle empty prompt', async () => {
-    const handler = starterPlugin.models?.[ModelType.TEXT_SMALL];
-    if (!handler) {
-      throw new Error('TEXT_SMALL model handler not found');
-    }
-
-    const result = await handler(runtime, { prompt: '' });
-
-    expect(typeof result).toBe('string');
-    expect(result.length).toBeGreaterThan(0);
-  });
-
-  it('should handle missing parameters', async () => {
-    const handler = starterPlugin.models?.[ModelType.TEXT_LARGE];
-    if (!handler) {
-      throw new Error('TEXT_LARGE model handler not found');
-    }
-
-    const result = await handler(runtime, { prompt: 'Test prompt' });
-
-    expect(typeof result).toBe('string');
-    expect(result.length).toBeGreaterThan(0);
+    expect(result).toContain('ElizaOS');
+    expect(result).toContain('OpenChat');
   });
 });
 
@@ -422,7 +415,7 @@ describe('API Routes', () => {
   });
 
   it('should handle status route', async () => {
-    const statusRoute = starterPlugin.routes?.[0];
+    const statusRoute = openChatPlugin.routes?.[0];
     if (!statusRoute?.handler) {
       throw new Error('Status route handler not found');
     }
@@ -438,31 +431,16 @@ describe('API Routes', () => {
 
     expect(mockRes._jsonData).toBeDefined();
     expect(mockRes._jsonData.status).toBe('ok');
-    expect(mockRes._jsonData.plugin).toBe('quick-starter');
+    expect(mockRes._jsonData.plugin).toBe('openchat');
+    expect(mockRes._jsonData.features).toContain('message_sending');
     expect(mockRes._jsonData.timestamp).toBeDefined();
   });
 
-  it('should validate route configuration', () => {
-    const statusRoute = starterPlugin.routes?.[0];
-
-    expect(statusRoute).toBeDefined();
-    expect(statusRoute?.path).toBe('/api/status');
-    expect(statusRoute?.type).toBe('GET');
-    // Routes don't have a public property in the current implementation
-    expect(statusRoute?.handler).toBeDefined();
-  });
-
-  it('should handle request with query parameters', async () => {
-    const statusRoute = starterPlugin.routes?.[0];
-    if (!statusRoute?.handler) {
-      throw new Error('Status route handler not found');
+  it('should handle health route', async () => {
+    const healthRoute = openChatPlugin.routes?.[1];
+    if (!healthRoute?.handler) {
+      throw new Error('Health route handler not found');
     }
-
-    const mockReq = {
-      query: {
-        verbose: 'true',
-      },
-    };
 
     const mockRes = {
       json: (data: any) => {
@@ -471,10 +449,12 @@ describe('API Routes', () => {
       _jsonData: null as any,
     };
 
-    await statusRoute.handler(mockReq, mockRes, runtime);
+    await healthRoute.handler({}, mockRes, runtime);
 
     expect(mockRes._jsonData).toBeDefined();
-    expect(mockRes._jsonData.status).toBe('ok');
+    expect(mockRes._jsonData.status).toBe('healthy');
+    expect(mockRes._jsonData.service).toBe('openchat');
+    expect(mockRes._jsonData.uptime).toBeDefined();
   });
 });
 
@@ -487,49 +467,37 @@ describe('Event Handlers', () => {
   });
 
   it('should log when MESSAGE_RECEIVED event is triggered', async () => {
-    const handler = starterPlugin.events?.[EventType.MESSAGE_RECEIVED]?.[0];
-    if (!handler) {
-      throw new Error('MESSAGE_RECEIVED event handler not found');
-    }
-
-    const payload = testFixtures.messagePayload();
-    await handler(payload);
-
-    expect(logger.debug).toHaveBeenCalled();
-  });
-
-  it('should handle malformed event payload', async () => {
-    const handler = starterPlugin.events?.[EventType.MESSAGE_RECEIVED]?.[0];
-    if (!handler) {
-      throw new Error('MESSAGE_RECEIVED event handler not found');
-    }
-
-    const malformedPayload = {
-      // Missing required fields
-      runtime: createMockRuntime(),
-    };
-
-    // Should not throw
-    // Handler doesn't actually use the payload, just logs
-    await handler(malformedPayload as any);
-  });
-
-  it('should handle event with empty message content', async () => {
-    const handler = starterPlugin.events?.[EventType.MESSAGE_RECEIVED]?.[0];
+    const handler = openChatPlugin.events?.[EventType.MESSAGE_RECEIVED]?.[0];
     if (!handler) {
       throw new Error('MESSAGE_RECEIVED event handler not found');
     }
 
     const payload = testFixtures.messagePayload({
-      content: {},
+      content: { text: 'Hello', source: 'openchat' }
     });
-
     await handler(payload);
+
     expect(logger.debug).toHaveBeenCalled();
+    expect(logger.info).toHaveBeenCalled();
+  });
+
+  it('should handle non-OpenChat messages', async () => {
+    const handler = openChatPlugin.events?.[EventType.MESSAGE_RECEIVED]?.[0];
+    if (!handler) {
+      throw new Error('MESSAGE_RECEIVED event handler not found');
+    }
+
+    const payload = testFixtures.messagePayload({
+      content: { text: 'Hello', source: 'telegram' }
+    });
+    await handler(payload);
+
+    expect(logger.debug).toHaveBeenCalled();
+    // Should not log as OpenChat message
   });
 });
 
-describe('StarterService', () => {
+describe('OpenChatService', () => {
   let runtime: IAgentRuntime;
 
   beforeEach(() => {
@@ -539,62 +507,32 @@ describe('StarterService', () => {
     (logger.error as any).calls = [];
   });
 
-  it('should start the service', async () => {
-    const service = await StarterService.start(runtime);
-    expect(service).toBeInstanceOf(StarterService);
-    expect(logger.info).toHaveBeenCalled();
-  });
-
   it('should have correct service type', () => {
-    expect(StarterService.serviceType).toBe('starter');
+    expect(OpenChatService.serviceType).toBe('openchat');
   });
 
-  it('should stop service correctly', async () => {
-    // Start service
-    const service = await StarterService.start(runtime);
+  it('should provide capability description', () => {
+    const service = new OpenChatService(runtime);
+    expect(service.capabilityDescription).toContain('OpenChat');
+  });
 
-    // Create a new runtime with the service registered
-    const runtimeWithService = createMockRuntime({
-      getService: () => service as any,
-    });
-
-    // Stop service
-    await StarterService.stop(runtimeWithService);
+  it('should handle sendMessage method', async () => {
+    const service = new OpenChatService(runtime);
+    
+    // This should not throw
+    await service.sendMessage('test-chat-id', 'Hello from OpenChat');
+    
     expect(logger.info).toHaveBeenCalled();
   });
 
-  it('should throw error when stopping non-existent service', async () => {
-    const emptyRuntime = createMockRuntime({
-      getService: () => null,
-    });
-
-    await expect(StarterService.stop(emptyRuntime)).rejects.toThrow('Starter service not found');
-  });
-
-  it('should handle multiple start/stop cycles', async () => {
-    // First cycle
-    const service1 = await StarterService.start(runtime);
-    expect(service1).toBeInstanceOf(StarterService);
-
-    const runtimeWithService1 = createMockRuntime({
-      getService: () => service1 as any,
-    });
-    await StarterService.stop(runtimeWithService1);
-
-    // Second cycle
-    const service2 = await StarterService.start(runtime);
-    expect(service2).toBeInstanceOf(StarterService);
-
-    const runtimeWithService2 = createMockRuntime({
-      getService: () => service2 as any,
-    });
-    await StarterService.stop(runtimeWithService2);
-  });
-
-  it('should provide capability description', async () => {
-    const service = await StarterService.start(runtime);
-    expect(service.capabilityDescription).toBe(
-      'This is a starter service which is attached to the agent through the starter plugin.'
-    );
+  it('should handle getChatInfo method', async () => {
+    const service = new OpenChatService(runtime);
+    
+    const chatInfo = await service.getChatInfo('test-user');
+    
+    expect(chatInfo).toBeDefined();
+    expect(chatInfo.userId).toBe('test-user');
+    expect(chatInfo.platform).toBe('openchat');
+    expect(chatInfo.connected).toBe(true);
   });
 });

@@ -1,0 +1,28 @@
+{
+  "name": "ElizaOS OpenChat Bot",
+  "description": "Example configuration for ElizaOS with OpenChat integration",
+  "plugins": [
+    "plugin-openchat"
+  ],
+  "environment": {
+    "OC_PUBLIC": "your_openchat_public_key_here",
+    "IC_HOST": "https://ic0.app",
+    "IDENTITY_PRIVATE": "your_identity_private_key_here",
+    "STORAGE_INDEX_CANISTER": "your_storage_canister_id_here",
+    "OPENCHAT_BOT_PORT": "3000"
+  },
+  "agent": {
+    "name": "OpenChat Assistant",
+    "description": "AI assistant powered by ElizaOS, integrated with OpenChat",
+    "capabilities": [
+      "message_processing",
+      "command_handling",
+      "real_time_communication"
+    ]
+  },
+  "openchat": {
+    "bot_definition_url": "https://your-domain.com/bot_definition",
+    "webhook_url": "https://your-domain.com/notify",
+    "command_url": "https://your-domain.com/execute_command"
+  }
+}
