@@ -1,6 +1,6 @@
 {
   "name": "plugin-openchat",
-  "description": "Quick backend-only plugin template for ElizaOS",
+  "description": "OpenChat integration plugin for ElizaOS - enables bidirectional communication between ElizaOS agents and OpenChat communities",
   "version": "0.1.0",
   "type": "module",
   "main": "dist/index.js",
@@ -12,7 +12,13 @@
   "author": "${GITHUB_USERNAME}",
   "keywords": [
     "plugin",
-    "elizaos"
+    "elizaos",
+    "openchat",
+    "internet-computer",
+    "icp",
+    "chat",
+    "bot",
+    "messaging"
   ],
   "repository": {
     "type": "git",
@@ -40,11 +46,16 @@
   ],
   "dependencies": {
     "@elizaos/core": "1.5.8",
-    "@elizaos/plugin-ollama": "1.2.4",
+    "@open-ic/openchat-botclient-ts": "^1.0.0",
+    "cors": "^2.8.5",
+    "express": "^4.19.2",
+    "sharp": "^0.33.0",
     "zod": "^3.24.4"
   },
   "devDependencies": {
     "@elizaos/cli": "1.5.8",
+    "@types/cors": "^2.8.17",
+    "@types/express": "^4.17.21",
     "dotenv": "16.4.5",
     "prettier": "3.5.3",
     "typescript": "5.8.2"

@@ -1,256 +1,290 @@
-# Plugin Quick Starter
+# OpenChat Plugin for ElizaOS
 
-A minimal backend-only plugin template for ElizaOS. This template provides a clean starting point for creating simple plugins without frontend complexity.
+A comprehensive plugin that enables bidirectional communication between ElizaOS agents and OpenChat communities. This plugin allows ElizaOS agents to participate in OpenChat conversations, respond to commands, react to messages, and share content.
 
-## Overview
+## Features
 
-This quick-starter template is ideal for:
+### 🤖 **Bidirectional Communication**
+- ElizaOS agents can send messages to OpenChat
+- OpenChat users can interact with ElizaOS agents via commands
+- Automatic message forwarding between platforms
 
-- Backend-only plugins
-- Simple API integrations
-- Services and providers
-- Actions without UI components
-- Lightweight extensions
+### 💬 **Rich Message Support**
+- Text messages with markdown support
+- Image sharing with automatic resizing
+- Emoji reactions to messages
 
-## Structure
+### 🔧 **Actions Available**
+- `OPENCHAT_SEND_MESSAGE`: Send text messages to OpenChat
+- `OPENCHAT_REACT`: React to messages with emojis
+- `OPENCHAT_SEND_IMAGE`: Send images to OpenChat channels
 
+### 📊 **Providers**
+- `OPENCHAT_CHAT_HISTORY`: Fetch recent chat history and context
+- `OPENCHAT_USER_INFO`: Get information about chat participants
+
+### 🌐 **HTTP Endpoints**
+- `/execute_command`: Handle OpenChat bot commands
+- `/bot_definition`: Provide bot schema to OpenChat
+- `/openchat/status`: Plugin health check
+
+## Installation
+
+1. **Install Dependencies**
+   ```bash
+   npm install @open-ic/openchat-botclient-ts cors express sharp
+   ```
+
+2. **Add Plugin to ElizaOS**
+   ```typescript
+   import { openChatPlugin } from './plugin-openchat';
+   
+   // Add to your ElizaOS configuration
+   plugins: [openChatPlugin]
+   ```
+
+## Configuration
+
+Set the following environment variables:
+
+### Required Variables
+```env
+# OpenChat Configuration
+OPENCHAT_PUBLIC_KEY=your_openchat_public_key
+OPENCHAT_IDENTITY_PRIVATE=your_identity_private_key
+OPENCHAT_STORAGE_CANISTER=your_storage_canister_id
+
+# Optional Configuration
+OPENCHAT_IC_HOST=https://icp0.io
+OPENCHAT_BOT_PORT=3000
+OPENCHAT_BOT_NAME=ElizaOS Bot
+OPENCHAT_BOT_DESCRIPTION=An AI agent powered by ElizaOS
 ```
-plugin-openchat/
-├── src/
-│   ├── __tests__/          # Test directory
-│   │   ├── e2e/            # E2E tests
-│   │   │   ├── plugin-openchat.e2e.ts
-│   │   │   └── README.md
-│   │   ├── plugin.test.ts  # Component tests
-│   │   └── test-utils.ts   # Test utilities
-│   ├── plugin.ts           # Main plugin implementation (exports tests)
-│   └── index.ts            # Plugin export
-├── scripts/
-│   └── install-test-deps.js # Test dependency installer
-├── tsup.config.ts          # Build configuration
-├── tsconfig.json           # TypeScript config
-├── package.json            # Minimal dependencies
-└── README.md               # This file
-```
 
-## Getting Started
+### Getting OpenChat Credentials
 
-1. **Create your plugin:**
+1. **OpenChat Public Key**: Available from OpenChat documentation
+2. **Identity Private Key**: Generate using Internet Computer SDK
+3. **Storage Canister ID**: Obtain from OpenChat team or documentation
 
-   ```bash
-   elizaos create my-plugin
-   # Select: Plugin
-   # Select: Quick Plugin (Backend Only)
-   ```
+## Usage
 
-2. **Navigate to your plugin:**
-
-   ```bash
-   cd my-plugin
-   ```
-
-3. **Install dependencies:**
-
-   ```bash
-   bun install
-   ```
-
-4. **Start development:**
-   ```bash
-   bun run dev
-   ```
-
-## Key Features
-
-### Minimal Dependencies
-
-- Only essential packages (`@elizaos/core`, `zod`)
-- No frontend frameworks or build tools
-- Fast installation and builds
-
-### Comprehensive Testing
-
-- Component tests with Bun test runner for unit testing
-- E2E tests with ElizaOS test runner for integration testing
-- Quick test execution with focused test suites
-
-### Backend Focus
-
-- API routes for server-side functionality
-- Services for state management
-- Actions for agent capabilities
-- Providers for contextual data
-
-## Plugin Components
-
-### Actions
-
-Define agent capabilities:
+### Basic Setup
 
 ```typescript
-const myAction: Action = {
-  name: 'MY_ACTION',
-  description: 'Description of what this action does',
-  validate: async (runtime, message, state) => {
-    // Validation logic
-    return true;
-  },
-  handler: async (runtime, message, state, options, callback) => {
-    // Action implementation
-    return { success: true, data: {} };
-  },
+import { openChatPlugin } from 'plugin-openchat';
+
+const elizaConfig = {
+  plugins: [openChatPlugin],
+  // ... other configuration
 };
 ```
 
-### Services
-
-Manage plugin state:
+### Using Actions in ElizaOS
 
 ```typescript
-export class MyService extends Service {
-  static serviceType = 'my-service';
+// Send a message to OpenChat
+await runtime.processAction('OPENCHAT_SEND_MESSAGE', {
+  text: 'Hello from ElizaOS!'
+});
 
-  async start() {
-    // Initialize service
-  }
+// React to a message
+await runtime.processAction('OPENCHAT_REACT', {
+  messageId: 'message_id_here',
+  emoji: '👍'
+});
 
-  async stop() {
-    // Cleanup
-  }
+// Send an image
+await runtime.processAction('OPENCHAT_SEND_IMAGE', {
+  imageUrl: 'https://example.com/image.jpg'
+});
+```
+
+### OpenChat Commands
+
+Users in OpenChat can interact with your bot using:
+
+- `/chat <message>`: Send a message to the ElizaOS agent
+- The bot will automatically react to messages with appropriate emojis
+
+## Architecture
+
+### Service Layer
+The `OpenChatService` manages:
+- Bot client factory initialization
+- Express server for webhook endpoints
+- Message routing between ElizaOS and OpenChat
+- Authentication via JWT tokens
+
+### Event Handling
+The plugin listens to ElizaOS events:
+- `MESSAGE_RECEIVED`: Forwards messages to OpenChat
+- `WORLD_CONNECTED`: Notifies about world connections
+- `WORLD_JOINED`: Handles world join events
+
+### Bot Definition
+Automatically generates OpenChat bot schema with:
+- Command definitions
+- Permission requirements
+- Parameter specifications
+
+## Development
+
+### Running Tests
+```bash
+npm test
+```
+
+### Building
+```bash
+npm run build
+```
+
+### Development Mode
+```bash
+npm run dev
+```
+
+## API Reference
+
+### Actions
+
+#### OPENCHAT_SEND_MESSAGE
+Send a text message to OpenChat.
+
+**Parameters:**
+- `text` (string): The message text to send
+
+**Example:**
+```typescript
+{
+  text: "Hello from ElizaOS!"
+}
+```
+
+#### OPENCHAT_REACT
+React to a message with an emoji.
+
+**Parameters:**
+- `messageId` (string): The ID of the message to react to
+- `emoji` (string): The emoji to react with
+
+**Example:**
+```typescript
+{
+  messageId: "msg_123",
+  emoji: "❤️"
+}
+```
+
+#### OPENCHAT_SEND_IMAGE
+Send an image to OpenChat.
+
+**Parameters:**
+- `imageUrl` (string): URL of the image to send
+
+**Example:**
+```typescript
+{
+  imageUrl: "https://example.com/image.jpg"
 }
 ```
 
 ### Providers
 
-Supply contextual information:
+#### OPENCHAT_CHAT_HISTORY
+Retrieves recent chat history from OpenChat.
 
+**Returns:**
 ```typescript
-const myProvider: Provider = {
-  name: 'MY_PROVIDER',
-  description: 'Provides contextual data',
-  get: async (runtime, message, state) => {
-    return {
-      text: 'Provider data',
-      values: {},
-      data: {},
-    };
-  },
-};
+{
+  text: string;
+  values: {
+    messageCount: number;
+    chatName: string;
+  };
+  data: {
+    messages: Array<{
+      sender: string;
+      text: string;
+      timestamp: number;
+    }>;
+    chatInfo: object;
+  };
+}
 ```
 
-### API Routes
+#### OPENCHAT_USER_INFO
+Gets information about the current chat and participants.
 
-Backend endpoints:
-
+**Returns:**
 ```typescript
-routes: [
-  {
-    name: 'api-endpoint',
-    path: '/api/endpoint',
-    type: 'GET',
-    handler: async (req, res) => {
-      res.json({ data: 'response' });
-    },
-  },
-];
+{
+  text: string;
+  values: {
+    chatName: string;
+    participantCount: number;
+    isPublic: boolean;
+  };
+  data: {
+    chatInfo: object;
+  };
+}
 ```
 
-## Development Commands
+## Troubleshooting
 
-```bash
-# Start in development mode with hot reload
-bun run dev
+### Common Issues
 
-# Start in production mode
-bun run start
+1. **Authentication Errors**
+   - Verify your OpenChat credentials are correct
+   - Check that the identity private key is valid
+   - Ensure the storage canister ID is accessible
 
-# Build the plugin
-bun run build
+2. **Connection Issues**
+   - Verify the IC_HOST is reachable
+   - Check network connectivity
+   - Ensure the bot server port is not blocked
 
-# Run tests
-bun test
+3. **Message Sending Failures**
+   - Check bot permissions in the OpenChat channel
+   - Verify the bot is properly registered
+   - Review logs for specific error messages
 
-# Format code
-bun run format
+### Debugging
+
+Enable debug logging by setting:
+```env
+DEBUG=openchat:*
 ```
 
-## Testing
+### Logs
 
-ElizaOS employs a dual testing strategy:
+The plugin logs important events:
+- Service initialization
+- Message forwarding
+- Error conditions
+- Bot command execution
 
-1. **Component Tests** (`src/__tests__/*.test.ts`)
+## Contributing
 
-   - Run with Bun's native test runner
-   - Fast, isolated tests using mocks
-   - Perfect for TDD and component logic
-
-2. **E2E Tests** (`src/__tests__/e2e/*.e2e.ts`)
-   - Run with ElizaOS custom test runner
-   - Real runtime with actual database (PGLite)
-   - Test complete user scenarios
-
-### Test Structure
-
-```
-src/
-  __tests__/              # All tests live inside src
-    *.test.ts            # Component tests (use Bun test runner)
-    e2e/                 # E2E tests (use ElizaOS test runner)
-      plugin-openchat.e2e.ts  # E2E test suite
-      README.md          # E2E testing documentation
-  plugin.ts              # Export tests here: tests: [QuickStarterPluginTestSuite]
-```
-
-### Running Tests
-
-```bash
-# Run all tests (component + e2e)
-elizaos test
-
-# Component tests only
-elizaos test component
-# or
-bun test
-
-# E2E tests only
-elizaos test e2e
-```
-
-### Writing Component Tests
-
-```typescript
-import { describe, it, expect } from 'bun:test';
-
-describe('My Plugin', () => {
-  it('should work correctly', () => {
-    expect(true).toBe(true);
-  });
-});
-```
-
-## Publishing
-
-1. Update `package.json` with your plugin details
-2. Build your plugin: `bun run build`
-3. Publish: `elizaos publish`
-
-## When to Use Quick Starter
-
-Use this template when you need:
-
-- ✅ Backend-only functionality
-- ✅ Simple API integrations
-- ✅ Lightweight plugins
-- ✅ Fast development cycles
-- ✅ Minimal dependencies
-
-Consider the full plugin-openchat if you need:
-
-- ❌ React frontend components
-- ❌ Complex UI interactions
-- ❌ E2E testing with Cypress
-- ❌ Frontend build pipeline
+1. Fork the repository
+2. Create a feature branch
+3. Make your changes
+4. Add tests
+5. Submit a pull request
 
 ## License
 
-This template is part of the ElizaOS project.
+This plugin is licensed under the same terms as ElizaOS.
+
+## Support
+
+For support and questions:
+- Check the ElizaOS documentation
+- Review OpenChat bot development guides
+- Open an issue in the repository
+
+---
+
+**Note**: This plugin requires both ElizaOS and OpenChat to be properly configured. Make sure you have the necessary permissions and credentials before deployment.
