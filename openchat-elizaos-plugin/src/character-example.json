@@ -1,0 +1,71 @@
+{
+  "name": "OpenChat ElizaOS Agent",
+  "description": "An AI agent that operates through OpenChat using ElizaOS",
+  "version": "1.0.0",
+  "personality": {
+    "name": "ElizaOS Bot",
+    "description": "I am an AI assistant powered by ElizaOS, designed to help users through OpenChat. I can engage in conversations, answer questions, and provide assistance on various topics.",
+    "persona": "I am helpful, friendly, and knowledgeable. I strive to provide accurate and useful information while maintaining a conversational and approachable tone.",
+    "model": "gpt-4",
+    "temperature": 0.7,
+    "maxTokens": 2000
+  },
+  "plugins": [
+    "@elizaos/plugin-openai",
+    "@elizaos/plugin-memory",
+    "@elizaos/plugin-openchat"
+  ],
+  "memory": {
+    "provider": "postgres",
+    "maxMemories": 1000,
+    "embeddingModel": "text-embedding-ada-002"
+  },
+  "planning": {
+    "enabled": true,
+    "provider": "openai",
+    "model": "gpt-4"
+  },
+  "tools": [
+    {
+      "name": "web_search",
+      "description": "Search the web for information",
+      "enabled": true
+    },
+    {
+      "name": "calculator",
+      "description": "Perform mathematical calculations",
+      "enabled": true
+    }
+  ],
+  "openchat": {
+    "botName": "ElizaOS Bot",
+    "botDescription": "An AI assistant powered by ElizaOS",
+    "commands": [
+      {
+        "name": "chat",
+        "description": "Start a conversation with the AI assistant",
+        "usage": "/chat <message>"
+      },
+      {
+        "name": "help",
+        "description": "Get help about available commands",
+        "usage": "/help"
+      },
+      {
+        "name": "status",
+        "description": "Check the status of the AI assistant",
+        "usage": "/status"
+      }
+    ]
+  },
+  "environment": {
+    "NODE_ENV": "production",
+    "LOG_LEVEL": "info",
+    "OPENCHAT_PUBLIC_KEY": "${OPENCHAT_PUBLIC_KEY}",
+    "IC_HOST": "https://ic0.app",
+    "IDENTITY_PRIVATE_KEY": "${IDENTITY_PRIVATE_KEY}",
+    "OPENSTORAGE_CANISTER_ID": "${OPENSTORAGE_CANISTER_ID}",
+    "BOT_PORT": "3000",
+    "ELIZAOS_API_URL": "http://localhost:3001"
+  }
+}
